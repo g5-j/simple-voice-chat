@@ -1,6 +1,7 @@
 package de.maxhenkel.voicechat.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -29,6 +30,7 @@ public class LibraryLoaderMixin {
         }
     }
 
+    @Unique
     private static boolean isAndroidRuntime() {
         String runtimeName = System.getProperty("java.runtime.name", "").toLowerCase(Locale.ROOT);
         String vmName = System.getProperty("java.vm.name", "").toLowerCase(Locale.ROOT);
