@@ -1,0 +1,17 @@
+Android ARM64 native libraries for Simple Voice Chat.
+
+The four Android ARM64 binaries in this directory are sourced from:
+https://github.com/melon4ik666/voicechat-android-fix
+
+They replace the Linux GLIBC native resources only when the game is running on Android.
+Desktop Linux ARM64 continues to use the original linux-aarch64 resources.
+
+Native library projects and their license notices are supplied by the corresponding
+Simple Voice Chat dependencies:
+- opus4j / Opus
+- lame4j / LAME
+- rnnoise4j / RNNoise
+- speex4j / Speex
+
+Android loader adaptation is integrated into Simple Voice Chat's existing Fabric
+mixin configuration; no second mod is required.

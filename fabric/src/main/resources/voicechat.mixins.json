@@ -12,6 +12,7 @@
     "GameRendererMixin",
     "IntegratedServerMixin",
     "KeyboardMixin",
+    "LibraryLoaderMixin",
     "MinecraftMixin",
     "MouseMixin",
     "PackRepositoryMixin",
