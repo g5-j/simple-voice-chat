@@ -92,7 +92,7 @@ public class AndroidMicrophone implements Microphone {
             );
         } catch (Throwable e) {
             close();
-            throw new MicrophoneException("Failed to initialize Android communication microphone", unwrap(e));
+            throw new MicrophoneException(new Exception("Failed to initialize Android communication microphone", unwrap(e)));
         }
     }
 
