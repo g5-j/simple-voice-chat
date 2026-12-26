@@ -21,6 +21,7 @@ set_target_properties(voicechat_webrtc_apm PROPERTIES
 )
 target_compile_features(voicechat_webrtc_apm PRIVATE cxx_std_20)
 target_include_directories(voicechat_webrtc_apm PRIVATE
+    "${WEBRTC_ROOT}/include"
     "${WEBRTC_ROOT}/include/webrtc-audio-processing-3"
 )
 target_compile_options(voicechat_webrtc_apm PRIVATE
