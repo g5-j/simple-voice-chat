@@ -1,0 +1,43 @@
+name: Inspect WebRTC Android APM package
+
+on:
+  push:
+    branches:
+      - "26.2"
+    paths:
+      - ".github/workflows/inspect-webrtc-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify upstream Android package
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/Sqhh99/webrtc-audio-processing/releases/download/m155.8059.4.0/webrtc-audio-processing.android.tar.gz"
+          EXPECTED="0d9d3d9d801e2cfcd3b73a7296352037ac6c0b41a2632bee675c0162913e253b"
+          curl --fail --location --retry 3 "$URL" -o webrtc-audio-processing.android.tar.gz
+          echo "$EXPECTED  webrtc-audio-processing.android.tar.gz" | sha256sum --check
+          mkdir extracted
+          tar -xzf webrtc-audio-processing.android.tar.gz -C extracted
+          echo "=== PACKAGE FILES ==="
+          find extracted -type f -printf '%p %s bytes\n' | sort
+          echo "=== SHARED LIBRARIES ==="
+          find extracted -type f -name '*.so' -print -exec file {} \;
+          echo "=== HEADERS ==="
+          find extracted -type f \( -name '*.h' -o -name '*.hpp' \) -print | sort
+          echo "=== JNI / C API SEARCH ==="
+          grep -RInE 'JNIEXPORT|Java_.*webrtc|extern "C"|AudioProcessing::Config|BuiltinAudioProcessingBuilder' extracted --include='*.h' --include='*.hpp' --include='*.cpp' --include='*.cc' || true
+      - name: Upload verified package and inspection listing
+        uses: actions/upload-artifact@v4
+        with:
+          name: webrtc-android-apm-inspection
+          path: |
+            webrtc-audio-processing.android.tar.gz
+            extracted/
+          if-no-files-found: error
