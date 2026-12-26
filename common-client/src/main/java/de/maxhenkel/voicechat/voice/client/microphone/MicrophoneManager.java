@@ -16,6 +16,7 @@ public class MicrophoneManager {
 
     public static Microphone createMicrophone() throws MicrophoneException {
         if (AndroidMicrophone.isAndroidRuntime()) {
+            Voicechat.LOGGER.info("Android runtime detected; selecting Android AudioRecord communication microphone");
             try {
                 Microphone mic = new AndroidMicrophone(AudioUtils.SAMPLE_RATE, AudioUtils.FRAME_SIZE);
                 mic.open();
@@ -23,6 +24,8 @@ public class MicrophoneManager {
             } catch (MicrophoneException e) {
                 Voicechat.LOGGER.warn("Failed to use Android communication microphone, falling back to the regular microphone implementation", e);
             }
+        } else {
+            Voicechat.LOGGER.info("Android AudioRecord API was not detected; using the regular microphone implementation");
         }
 
         Microphone mic;

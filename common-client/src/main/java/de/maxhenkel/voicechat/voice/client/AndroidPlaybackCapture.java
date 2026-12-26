@@ -35,12 +35,56 @@ final class AndroidPlaybackCapture {
             Voicechat.LOGGER.warn("WebRTC AEC3 render capture unavailable: Zalith Launcher activity was not found");
             return;
         }
+        if (!supportsMediaProjectionForegroundService(activity)) {
+            Voicechat.LOGGER.warn("WebRTC AEC3 render capture unavailable: this launcher does not declare the Android mediaProjection foreground-service type; Android hardware AEC remains active");
+            return;
+        }
 
         try {
             Method runOnUiThread = activity.getClass().getMethod("runOnUiThread", Runnable.class);
             runOnUiThread.invoke(activity, (Runnable) () -> requestProjectionPermission(activity, apm));
         } catch (Throwable e) {
             Voicechat.LOGGER.warn("Could not request Android playback-capture permission", unwrap(e));
+        }
+    }
+
+
+    private static boolean supportsMediaProjectionForegroundService(Object activity) {
+        try {
+            String packageName = (String) activity.getClass().getMethod("getPackageName").invoke(activity);
+            Object packageManager = activity.getClass().getMethod("getPackageManager").invoke(activity);
+            Object applicationInfo = packageManager.getClass()
+                    .getMethod("getApplicationInfo", String.class, int.class)
+                    .invoke(packageManager, packageName, 0);
+            int targetSdk = applicationInfo.getClass().getField("targetSdkVersion").getInt(applicationInfo);
+            if (targetSdk < 34) {
+                return true;
+            }
+
+            int permission = (Integer) activity.getClass()
+                    .getMethod("checkSelfPermission", String.class)
+                    .invoke(activity, "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION");
+            if (permission != 0) {
+                return false;
+            }
+
+            Object packageInfo = packageManager.getClass()
+                    .getMethod("getPackageInfo", String.class, int.class)
+                    .invoke(packageManager, packageName, 4); // GET_SERVICES
+            Object[] services = (Object[]) packageInfo.getClass().getField("services").get(packageInfo);
+            if (services == null) {
+                return false;
+            }
+            for (Object service : services) {
+                int types = service.getClass().getField("foregroundServiceType").getInt(service);
+                if ((types & 32) != 0) { // FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                    return true;
+                }
+            }
+            return false;
+        } catch (Throwable e) {
+            Voicechat.LOGGER.debug("Could not verify launcher MediaProjection foreground-service support", unwrap(e));
+            return false;
         }
     }
 
