@@ -1,6 +1,7 @@
 package de.maxhenkel.voicechat.voice.client;
 
 import de.maxhenkel.voicechat.Voicechat;
+import de.maxhenkel.voicechat.voice.client.microphone.AndroidMicrophone;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -200,6 +201,7 @@ final class AndroidPlaybackCapture {
         }
 
         running = true;
+        AndroidMicrophone.setWebRtcAecActive(true);
         apm.enableEchoCancellation(true);
         captureThread = new Thread(this::captureLoop, "VoiceChat-WebRTC-Render");
         captureThread.setDaemon(true);
@@ -258,6 +260,7 @@ final class AndroidPlaybackCapture {
     private synchronized void stop() {
         running = false;
         apm.enableEchoCancellation(false);
+        AndroidMicrophone.setWebRtcAecActive(false);
 
         Object record = audioRecord;
         audioRecord = null;

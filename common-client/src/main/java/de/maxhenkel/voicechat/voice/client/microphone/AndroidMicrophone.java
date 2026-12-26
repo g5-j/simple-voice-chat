@@ -17,6 +17,9 @@ public class AndroidMicrophone implements Microphone {
     private static final int AUDIO_MODE_IN_COMMUNICATION = 3;
     private static final int AUDIO_STATE_INITIALIZED = 1;
 
+    private static volatile AndroidMicrophone activeMicrophone;
+    private static volatile boolean webRtcAecActive;
+
     private final int sampleRate;
     private final int frameSize;
 
@@ -40,12 +43,26 @@ public class AndroidMicrophone implements Microphone {
     }
 
     public static boolean isAndroidRuntime() {
-        try {
-            Class.forName("android.media.AudioRecord", false, AndroidMicrophone.class.getClassLoader());
+        String runtimeName = System.getProperty("java.runtime.name", "").toLowerCase(java.util.Locale.ROOT);
+        String vmName = System.getProperty("java.vm.name", "").toLowerCase(java.util.Locale.ROOT);
+        if (runtimeName.contains("android") || vmName.contains("dalvik") || vmName.contains("art")) {
             return true;
-        } catch (Throwable ignored) {
-            return false;
         }
+
+        ClassLoader[] loaders = new ClassLoader[]{
+                Thread.currentThread().getContextClassLoader(),
+                AndroidMicrophone.class.getClassLoader(),
+                ClassLoader.getSystemClassLoader(),
+                null
+        };
+        for (ClassLoader loader : loaders) {
+            try {
+                Class.forName("android.media.AudioRecord", false, loader);
+                return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     @Override
@@ -87,6 +104,10 @@ public class AndroidMicrophone implements Microphone {
             int sessionId = (Integer) audioRecordClass.getMethod("getAudioSessionId").invoke(audioRecord);
             aecEnabled = enableEffect("android.media.audiofx.AcousticEchoCanceler", sessionId, true);
             noiseSuppressorEnabled = enableEffect("android.media.audiofx.NoiseSuppressor", sessionId, false);
+            activeMicrophone = this;
+            if (webRtcAecActive) {
+                setHardwareAecEnabled(false);
+            }
 
             Voicechat.LOGGER.info(
                     "Using Android VOICE_COMMUNICATION microphone (AEC available: {}, enabled: {}; NS available: {}, enabled: {})",
@@ -129,6 +150,27 @@ public class AndroidMicrophone implements Microphone {
 
         setSpeakerphoneOn.invoke(audioManager, true);
         speakerphoneChanged = true;
+    }
+
+    public static void setWebRtcAecActive(boolean enabled) {
+        webRtcAecActive = enabled;
+        AndroidMicrophone microphone = activeMicrophone;
+        if (microphone != null) {
+            microphone.setHardwareAecEnabled(!enabled);
+        }
+    }
+
+    private void setHardwareAecEnabled(boolean enabled) {
+        if (echoCanceler == null) {
+            return;
+        }
+        try {
+            echoCanceler.getClass().getMethod("setEnabled", boolean.class).invoke(echoCanceler, enabled);
+            aecEnabled = (Boolean) echoCanceler.getClass().getMethod("getEnabled").invoke(echoCanceler);
+            Voicechat.LOGGER.info("Android hardware AEC {}", aecEnabled ? "enabled" : "disabled");
+        } catch (Throwable e) {
+            Voicechat.LOGGER.warn("Failed to change Android hardware AEC state", unwrap(e));
+        }
     }
 
     private boolean enableEffect(String className, int sessionId, boolean required) {
@@ -216,6 +258,9 @@ public class AndroidMicrophone implements Microphone {
             audioRecord = null;
         }
 
+        if (activeMicrophone == this) {
+            activeMicrophone = null;
+        }
         restoreCommunicationMode();
     }
 
