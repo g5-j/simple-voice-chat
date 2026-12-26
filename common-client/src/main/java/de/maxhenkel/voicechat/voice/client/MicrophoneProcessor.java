@@ -24,6 +24,8 @@ public abstract class MicrophoneProcessor {
     private Denoiser denoiser;
     @Nullable
     private Agc agc;
+    @Nullable
+    private AndroidWebRtcApm androidWebRtcApm;
 
     public MicrophoneProcessor() {
         micActivator = new MicActivator(this::getDeactivationDelay);
@@ -32,6 +34,9 @@ public abstract class MicrophoneProcessor {
         denoiser = RNNoiseManager.createDenoiser();
         if (denoiser == null) {
             Voicechat.LOGGER.warn("Denoiser not available");
+        }
+        if (AndroidMicrophone.isAndroidRuntime()) {
+            androidWebRtcApm = AndroidWebRtcApm.create();
         }
         agc = SpeexManager.createAgc();
         if (agc == null) {
@@ -42,9 +47,10 @@ public abstract class MicrophoneProcessor {
     public abstract int getDeactivationDelay();
 
     protected void preprocess(short[] audio) {
+        boolean webRtcProcessed = androidWebRtcApm != null && useDenoiser() && androidWebRtcApm.processCapture(audio);
         Denoiser denoiser = getDenoiser();
         if (denoiser != null) {
-            if (useDenoiser()) {
+            if (useDenoiser() && !webRtcProcessed) {
                 speechProbability = denoiser.denoiseInPlace(audio);
             } else {
                 speechProbability = denoiser.getSpeechProbability(audio);
@@ -109,6 +115,10 @@ public abstract class MicrophoneProcessor {
         }
         if (agc != null) {
             agc.close();
+        }
+        if (androidWebRtcApm != null) {
+            androidWebRtcApm.close();
+            androidWebRtcApm = null;
         }
     }
 
