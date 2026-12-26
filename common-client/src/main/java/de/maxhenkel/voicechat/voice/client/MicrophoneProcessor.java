@@ -6,6 +6,7 @@ import de.maxhenkel.voicechat.natives.Agc;
 import de.maxhenkel.voicechat.natives.Denoiser;
 import de.maxhenkel.voicechat.natives.RNNoiseManager;
 import de.maxhenkel.voicechat.natives.SpeexManager;
+import de.maxhenkel.voicechat.voice.client.microphone.AndroidMicrophone;
 
 import javax.annotation.Nullable;
 import java.util.function.Supplier;
