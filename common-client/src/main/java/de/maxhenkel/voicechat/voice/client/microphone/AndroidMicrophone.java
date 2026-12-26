@@ -24,6 +24,10 @@ public class AndroidMicrophone implements Microphone {
     private Object audioManager;
     private Object echoCanceler;
     private Object noiseSuppressor;
+    private boolean aecAvailable;
+    private boolean aecEnabled;
+    private boolean noiseSuppressorAvailable;
+    private boolean noiseSuppressorEnabled;
     private int previousAudioMode = -1;
     private boolean previousSpeakerphoneState;
     private boolean audioModeChanged;
@@ -38,7 +42,6 @@ public class AndroidMicrophone implements Microphone {
     public static boolean isAndroidRuntime() {
         try {
             Class.forName("android.media.AudioRecord", false, AndroidMicrophone.class.getClassLoader());
-            Class.forName("android.media.audiofx.AcousticEchoCanceler", false, AndroidMicrophone.class.getClassLoader());
             return true;
         } catch (Throwable ignored) {
             return false;
@@ -82,13 +85,15 @@ public class AndroidMicrophone implements Microphone {
             }
 
             int sessionId = (Integer) audioRecordClass.getMethod("getAudioSessionId").invoke(audioRecord);
-            enableEffect("android.media.audiofx.AcousticEchoCanceler", sessionId, true);
-            enableEffect("android.media.audiofx.NoiseSuppressor", sessionId, false);
+            aecEnabled = enableEffect("android.media.audiofx.AcousticEchoCanceler", sessionId, true);
+            noiseSuppressorEnabled = enableEffect("android.media.audiofx.NoiseSuppressor", sessionId, false);
 
             Voicechat.LOGGER.info(
-                    "Using Android VOICE_COMMUNICATION microphone (AEC: {}, NS: {})",
-                    echoCanceler != null,
-                    noiseSuppressor != null
+                    "Using Android VOICE_COMMUNICATION microphone (AEC available: {}, enabled: {}; NS available: {}, enabled: {})",
+                    aecAvailable,
+                    aecEnabled,
+                    noiseSuppressorAvailable,
+                    noiseSuppressorEnabled
             );
         } catch (Throwable e) {
             close();
@@ -126,29 +131,40 @@ public class AndroidMicrophone implements Microphone {
         speakerphoneChanged = true;
     }
 
-    private void enableEffect(String className, int sessionId, boolean required) {
+    private boolean enableEffect(String className, int sessionId, boolean required) {
+        boolean isAec = className.endsWith("AcousticEchoCanceler");
         try {
             Class<?> effectClass = Class.forName(className);
             boolean available = (Boolean) effectClass.getMethod("isAvailable").invoke(null);
-            if (!available) {
-                return;
+            if (isAec) {
+                aecAvailable = available;
+            } else {
+                noiseSuppressorAvailable = available;
             }
+            if (!available) {
+                return false;
+            }
+
             Object effect = effectClass.getMethod("create", int.class).invoke(null, sessionId);
             if (effect == null) {
-                return;
+                return false;
             }
-            effectClass.getMethod("setEnabled", boolean.class).invoke(effect, true);
-            if (className.endsWith("AcousticEchoCanceler")) {
+
+            if (isAec) {
                 echoCanceler = effect;
             } else {
                 noiseSuppressor = effect;
             }
+
+            effectClass.getMethod("setEnabled", boolean.class).invoke(effect, true);
+            return (Boolean) effectClass.getMethod("getEnabled").invoke(effect);
         } catch (Throwable e) {
             if (required) {
                 Voicechat.LOGGER.warn("Failed to enable Android audio effect {}", className, unwrap(e));
             } else {
                 Voicechat.LOGGER.debug("Android audio effect {} is unavailable", className);
             }
+            return false;
         }
     }
 
@@ -186,6 +202,10 @@ public class AndroidMicrophone implements Microphone {
         releaseEffect(noiseSuppressor);
         echoCanceler = null;
         noiseSuppressor = null;
+        aecAvailable = false;
+        aecEnabled = false;
+        noiseSuppressorAvailable = false;
+        noiseSuppressorEnabled = false;
 
         if (audioRecord != null) {
             try {
