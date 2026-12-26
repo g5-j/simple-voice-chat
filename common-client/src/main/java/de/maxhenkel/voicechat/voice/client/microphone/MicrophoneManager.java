@@ -15,6 +15,16 @@ public class MicrophoneManager {
     private static boolean fallback;
 
     public static Microphone createMicrophone() throws MicrophoneException {
+        if (AndroidMicrophone.isAndroidRuntime()) {
+            try {
+                Microphone mic = new AndroidMicrophone(AudioUtils.SAMPLE_RATE, AudioUtils.FRAME_SIZE);
+                mic.open();
+                return mic;
+            } catch (MicrophoneException e) {
+                Voicechat.LOGGER.warn("Failed to use Android communication microphone, falling back to the regular microphone implementation", e);
+            }
+        }
+
         Microphone mic;
         if (useJavaImplementation()) {
             mic = createJavaMicrophone();
