@@ -29,7 +29,9 @@ public final class AndroidWebRtcApm implements AutoCloseable {
                 return null;
             }
             Voicechat.LOGGER.info("Initialized WebRTC APM on Android (48 kHz, 10 ms frames, noise suppression enabled)");
-            return new AndroidWebRtcApm(handle);
+            AndroidWebRtcApm instance = new AndroidWebRtcApm(handle);
+            AndroidPlaybackCapture.start(instance);
+            return instance;
         } catch (Throwable e) {
             Voicechat.LOGGER.warn("Failed to initialize WebRTC APM on Android", e);
             return null;
@@ -121,6 +123,7 @@ public final class AndroidWebRtcApm implements AutoCloseable {
         if (handle == 0L) {
             return;
         }
+        AndroidPlaybackCapture.stop(this);
         nativeDestroy(handle);
         handle = 0L;
     }
